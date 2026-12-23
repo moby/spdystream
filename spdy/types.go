@@ -261,6 +261,7 @@ var invalidRespHeaders = map[string]bool{
 // decompressing payloads.
 type Framer struct {
 	headerCompressionDisabled bool
+	headerCompressionLevel    int
 	w                         io.Writer
 	headerBuf                 *bytes.Buffer
 	headerCompressor          *zlib.Writer
@@ -268,9 +269,9 @@ type Framer struct {
 	headerReader              io.LimitedReader
 	headerDecompressor        io.ReadCloser
 
-	maxFrameLength       uint32 // overrides the default frame payload length limit.
-	maxHeaderFieldSize   uint32 // overrides the default per-header name/value length limit.
-	maxHeaderCount       uint32 // overrides the default header count limit.
+	maxFrameLength     uint32 // overrides the default frame payload length limit.
+	maxHeaderFieldSize uint32 // overrides the default per-header name/value length limit.
+	maxHeaderCount     uint32 // overrides the default header count limit.
 }
 
 // NewFramer allocates a new Framer for a given SPDY connection, represented by
@@ -282,27 +283,27 @@ func NewFramer(w io.Writer, r io.Reader) (*Framer, error) {
 }
 
 // NewFramerWithOptions allocates a new Framer for a given SPDY connection and
-// applies frame parsing limits via options.
+// applies the given options.
 func NewFramerWithOptions(w io.Writer, r io.Reader, opts ...FramerOption) (*Framer, error) {
 	return newFramer(w, r, opts...)
 }
 
 func newFramer(w io.Writer, r io.Reader, opts ...FramerOption) (*Framer, error) {
-	compressBuf := new(bytes.Buffer)
-	compressor, err := zlib.NewWriterLevelDict(compressBuf, zlib.BestCompression, []byte(headerDictionary))
-	if err != nil {
-		return nil, err
-	}
 	framer := &Framer{
-		w:                w,
-		headerBuf:        compressBuf,
-		headerCompressor: compressor,
-		r:                r,
+		headerCompressionLevel: zlib.BestCompression,
+		w:                      w,
+		headerBuf:              new(bytes.Buffer),
+		r:                      r,
 	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(framer)
 		}
 	}
+	compressor, err := zlib.NewWriterLevelDict(framer.headerBuf, framer.headerCompressionLevel, headerDictionary)
+	if err != nil {
+		return nil, err
+	}
+	framer.headerCompressor = compressor
 	return framer, nil
 }
