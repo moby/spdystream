@@ -227,8 +227,8 @@ func NewConnection(conn net.Conn, server bool) (*Connection, error) {
 	return NewConnectionWithOptions(conn, server)
 }
 
-// NewConnectionWithOptions creates a new spdy connection and applies frame
-// parsing limits via options.
+// NewConnectionWithOptions creates a new spdy connection and applies the
+// given framer options.
 func NewConnectionWithOptions(conn net.Conn, server bool, opts ...spdy.FramerOption) (*Connection, error) {
 	framer, framerErr := spdy.NewFramerWithOptions(conn, conn, opts...)
 	if framerErr != nil {
